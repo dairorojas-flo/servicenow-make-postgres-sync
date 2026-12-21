@@ -1,0 +1,502 @@
+{
+    "name": "ServiceNow to PostgreSQL inicdent sync",
+    "flow": [
+        {
+            "id": 1,
+            "module": "postgres:Query",
+            "version": 2,
+            "parameters": {
+                "account": 13236636,
+                "continueWhenNoRes": false,
+                "isToManageDataInSharedTransaction": true
+            },
+            "mapper": {
+                "command": "SELECT COALESCE(MAX(sys_updated_on), '1970-01-01')::text AS last_sync\r\nFROM sn_incidents;"
+            },
+            "metadata": {
+                "designer": {
+                    "x": 0,
+                    "y": 0
+                },
+                "setupValidation": {
+                    "version": 1,
+                    "configuration": "2b47135c3cc5e3ba",
+                    "result": {
+                        "valid": true,
+                        "fields": []
+                    }
+                },
+                "restore": {
+                    "parameters": {
+                        "account": {
+                            "label": "Neon servicenow-sync<DB_USER>@<NEON HOST>",
+                            "data": {
+                                "scoped": "true",
+                                "connection": "postgres"
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "account",
+                        "type": "account:postgres",
+                        "label": "Connection",
+                        "required": true
+                    },
+                    {
+                        "name": "continueWhenNoRes",
+                        "type": "boolean",
+                        "label": "Continue the execution of the route even if the module returns no rows",
+                        "required": true
+                    },
+                    {
+                        "name": "isToManageDataInSharedTransaction",
+                        "type": "boolean",
+                        "label": "Manage data within the shared transaction",
+                        "required": true
+                    }
+                ],
+                "expect": [
+                    {
+                        "name": "command",
+                        "type": "text",
+                        "label": "Command",
+                        "required": true
+                    }
+                ]
+            }
+        },
+        {
+            "id": 3,
+            "module": "http:MakeRequest",
+            "version": 4,
+            "parameters": {
+                "authenticationType": "basicAuth",
+                "tlsType": "",
+                "basicAuthKeychain": 299010
+            },
+            "mapper": {
+                "url": "https://<INSTANCE>.service-now.com/api/now/table/incident",
+                "method": "get",
+                "headers": [
+                    {
+                        "name": "Accept",
+                        "value": "application/json"
+                    }
+                ],
+                "queryParameters": [
+                    {
+                        "name": "sysparm_limit",
+                        "value": "100"
+                    },
+                    {
+                        "name": "sysparm_fields",
+                        "value": "sys_id,number,short_description,description,category,priority,state,impact,urgency,opened_at,resolved_at,sys_updated_on"
+                    },
+                    {
+                        "name": "sysparm_exclude_reference_link",
+                        "value": "true"
+                    },
+                    {
+                        "name": "sysparm_query",
+                        "value": "sys_updated_on>={{1.last_sync}}^ORDERBYsys_updated_on"
+                    }
+                ],
+                "parseResponse": false,
+                "stopOnHttpError": true,
+                "timeout": "40",
+                "allowRedirects": true,
+                "shareCookies": false,
+                "requestCompressedContent": true
+            },
+            "metadata": {
+                "designer": {
+                    "x": 300,
+                    "y": 0
+                },
+                "setupValidation": {
+                    "version": 1,
+                    "configuration": "bb147982d5aa27f4",
+                    "result": {
+                        "valid": true,
+                        "fields": []
+                    }
+                },
+                "restore": {
+                    "parameters": {
+                        "authenticationType": {
+                            "label": "Basic auth (Legacy)Use when the service requires a username and password."
+                        },
+                        "tlsType": {
+                            "label": "Empty"
+                        },
+                        "basicAuthKeychain": {
+                            "label": "ServiceNow <INSTANCE> svc_make_integration"
+                        }
+                    },
+                    "expect": {
+                        "method": {
+                            "mode": "chose",
+                            "label": "GET"
+                        },
+                        "headers": {
+                            "mode": "chose",
+                            "collapsed": true,
+                            "items": [
+                                null
+                            ]
+                        },
+                        "queryParameters": {
+                            "mode": "chose",
+                            "items": [
+                                null,
+                                null,
+                                null,
+                                null
+                            ]
+                        },
+                        "contentType": {
+                            "collapsed": true,
+                            "label": "Empty"
+                        },
+                        "parseResponse": {
+                            "mode": "chose"
+                        },
+                        "stopOnHttpError": {
+                            "mode": "chose"
+                        },
+                        "allowRedirects": {
+                            "mode": "chose"
+                        },
+                        "shareCookies": {
+                            "mode": "chose"
+                        },
+                        "requestCompressedContent": {
+                            "mode": "chose"
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "authenticationType",
+                        "type": "select",
+                        "label": "Authentication type",
+                        "required": true,
+                        "validate": {
+                            "enum": [
+                                "noAuth",
+                                "apiKeyConnection",
+                                "basicAuthConnection",
+                                "oAuth",
+                                "apiKey",
+                                "basicAuth"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "tlsType",
+                        "type": "select",
+                        "label": "Transport layer security (TLS)",
+                        "validate": {
+                            "enum": [
+                                "mTls",
+                                "tls"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "proxyKeychain",
+                        "type": "keychain:proxy",
+                        "label": "Proxy"
+                    },
+                    {
+                        "name": "basicAuthKeychain",
+                        "type": "keychain:basicauth",
+                        "label": "Credentials",
+                        "required": true
+                    }
+                ],
+                "expect": [
+                    {
+                        "name": "url",
+                        "type": "url",
+                        "label": "URL",
+                        "required": true
+                    },
+                    {
+                        "name": "method",
+                        "type": "select",
+                        "label": "Method",
+                        "required": true,
+                        "validate": {
+                            "enum": [
+                                "get",
+                                "head",
+                                "post",
+                                "put",
+                                "patch",
+                                "delete",
+                                "options"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "headers",
+                        "type": "array",
+                        "label": "Headers",
+                        "spec": {
+                            "name": "value",
+                            "label": "Header",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "name",
+                                    "label": "Name",
+                                    "type": "text",
+                                    "required": true,
+                                    "validate": {
+                                        "pattern": "^[-!#$%&'*+.^_`|~0-9A-Za-z]+$"
+                                    }
+                                },
+                                {
+                                    "name": "value",
+                                    "label": "Value",
+                                    "type": "text"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "queryParameters",
+                        "type": "array",
+                        "label": "Query parameters",
+                        "spec": {
+                            "name": "value",
+                            "label": "Parameter",
+                            "type": "collection",
+                            "spec": [
+                                {
+                                    "name": "name",
+                                    "label": "Name",
+                                    "type": "text",
+                                    "required": true
+                                },
+                                {
+                                    "name": "value",
+                                    "label": "Value",
+                                    "type": "text"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "contentType",
+                        "type": "select",
+                        "label": "Body content type",
+                        "validate": {
+                            "enum": [
+                                "json",
+                                "multipart",
+                                "urlEncoded",
+                                "custom"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "parseResponse",
+                        "type": "boolean",
+                        "label": "Parse response",
+                        "required": true
+                    },
+                    {
+                        "name": "stopOnHttpError",
+                        "type": "boolean",
+                        "label": "Return error if HTTP request fails",
+                        "required": true
+                    },
+                    {
+                        "name": "timeout",
+                        "type": "uinteger",
+                        "label": "Timeout",
+                        "validate": {
+                            "min": 1,
+                            "max": 300
+                        }
+                    },
+                    {
+                        "name": "allowRedirects",
+                        "type": "boolean",
+                        "label": "Allow redirects",
+                        "required": true
+                    },
+                    {
+                        "name": "shareCookies",
+                        "type": "boolean",
+                        "label": "Share cookies with other HTTP modules",
+                        "required": true
+                    },
+                    {
+                        "name": "requestCompressedContent",
+                        "type": "boolean",
+                        "label": "Request compressed content",
+                        "required": true
+                    }
+                ],
+                "interface": [
+                    {
+                        "name": "data",
+                        "label": "Data",
+                        "type": "any"
+                    },
+                    {
+                        "name": "statusCode",
+                        "label": "Status Code",
+                        "type": "number"
+                    },
+                    {
+                        "name": "headers",
+                        "label": "Headers",
+                        "type": "collection",
+                        "spec": [
+                            {
+                                "name": "content-length",
+                                "label": "Content-Length",
+                                "type": "text"
+                            },
+                            {
+                                "name": "content-encoding",
+                                "label": "Content-Encoding",
+                                "type": "text"
+                            },
+                            {
+                                "name": "content-type",
+                                "label": "Content-Type",
+                                "type": "text"
+                            },
+                            {
+                                "name": "server",
+                                "label": "Server",
+                                "type": "text"
+                            },
+                            {
+                                "name": "cache-control",
+                                "label": "Cache-Control",
+                                "type": "text"
+                            },
+                            {
+                                "name": "set-cookie",
+                                "label": "Set-Cookie",
+                                "type": "array",
+                                "spec": {
+                                    "type": "text"
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "advanced": true
+            }
+        },
+        {
+            "id": 4,
+            "module": "postgres:Query",
+            "version": 2,
+            "parameters": {
+                "account": 13236636,
+                "continueWhenNoRes": false,
+                "isToManageDataInSharedTransaction": true
+            },
+            "mapper": {
+                "command": "WITH payload AS (\r\n    SELECT $json${{3.data}}$json$::jsonb AS j\r\n),\r\nsrc AS (\r\n    SELECT x.*\r\n    FROM payload,\r\n         jsonb_to_recordset(payload.j -> 'result') AS x(\r\n             sys_id            text,\r\n             number            text,\r\n             short_description text,\r\n             description       text,\r\n             category          text,\r\n             priority          text,\r\n             state             text,\r\n             impact            text,\r\n             urgency           text,\r\n             opened_at         text,\r\n             resolved_at       text,\r\n             sys_updated_on    text\r\n         )\r\n),\r\nup AS (\r\n    INSERT INTO sn_incidents\r\n        (sys_id, number, short_description, description, category, priority, state,\r\n         impact, urgency, opened_at, resolved_at, sys_updated_on)\r\n    SELECT sys_id,\r\n           number,\r\n           short_description,\r\n           description,\r\n           category,\r\n           NULLIF(priority, '')::smallint,\r\n           NULLIF(state, '')::smallint,\r\n           NULLIF(impact, '')::smallint,\r\n           NULLIF(urgency, '')::smallint,\r\n           NULLIF(opened_at, '')::timestamp,\r\n           NULLIF(resolved_at, '')::timestamp,\r\n           sys_updated_on::timestamp\r\n    FROM src\r\n    ON CONFLICT (sys_id) DO UPDATE SET\r\n        short_description = EXCLUDED.short_description,\r\n        description       = EXCLUDED.description,\r\n        category          = EXCLUDED.category,\r\n        priority          = EXCLUDED.priority,\r\n        state             = EXCLUDED.state,\r\n        impact            = EXCLUDED.impact,\r\n        urgency           = EXCLUDED.urgency,\r\n        opened_at         = EXCLUDED.opened_at,\r\n        resolved_at       = EXCLUDED.resolved_at,\r\n        sys_updated_on    = EXCLUDED.sys_updated_on,\r\n        loaded_at         = now()\r\n    RETURNING 1\r\n)\r\nSELECT COUNT(*) AS upserted FROM up;"
+            },
+            "metadata": {
+                "designer": {
+                    "x": 600,
+                    "y": 0
+                },
+                "setupValidation": {
+                    "version": 1,
+                    "configuration": "b23669a72e7df842",
+                    "result": {
+                        "valid": true,
+                        "fields": []
+                    }
+                },
+                "restore": {
+                    "parameters": {
+                        "account": {
+                            "label": "Neon servicenow-syncneon<DB_USER>@<NEON_HOST>",
+                            "data": {
+                                "scoped": "true",
+                                "connection": "postgres"
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "account",
+                        "type": "account:postgres",
+                        "label": "Connection",
+                        "required": true
+                    },
+                    {
+                        "name": "continueWhenNoRes",
+                        "type": "boolean",
+                        "label": "Continue the execution of the route even if the module returns no rows",
+                        "required": true
+                    },
+                    {
+                        "name": "isToManageDataInSharedTransaction",
+                        "type": "boolean",
+                        "label": "Manage data within the shared transaction",
+                        "required": true
+                    }
+                ],
+                "expect": [
+                    {
+                        "name": "command",
+                        "type": "text",
+                        "label": "Command",
+                        "required": true
+                    }
+                ]
+            }
+        }
+    ],
+    "metadata": {
+        "instant": false,
+        "version": 1,
+        "scenario": {
+            "roundtrips": 1,
+            "maxErrors": 3,
+            "autoCommit": true,
+            "autoCommitTriggerLast": true,
+            "sequential": false,
+            "slots": null,
+            "confidential": false,
+            "dataloss": false,
+            "dlq": false,
+            "freshVariables": false
+        },
+        "designer": {
+            "orphans": [
+                [
+                    {
+                        "id": 5,
+                        "module": "placeholder:Placeholder",
+                        "metadata": {
+                            "designer": {
+                                "x": 358,
+                                "y": 255
+                            }
+                        }
+                    }
+                ]
+            ]
+        },
+        "zone": "eu1.make.com",
+        "notes": []
+    }
+}
